@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analisador de Grupos Mega-Sena — Atraso e Ocorrências</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mega-Sena">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+:root{
+  --bg:#0f172a;
+  --card:#111827;
+  --text:#e5e7eb;
+  --muted:#94a3b8;
+  --accent:#38bdf8;
+  --border:#334155;
+  --green:#22c55e;
+  --yellow:#eab308;
+  --red:#ef4444;
+  --dark:#020617;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+  padding:12px;
+}
+h2{margin:8px 0 4px;font-size:22px}
+h3{margin:8px 0}
+p{color:var(--muted);font-size:14px;line-height:1.35}
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:12px;
+  margin:10px 0;
+}
+textarea{
+  width:100%;
+  height:170px;
+  background:var(--dark);
+  color:#fff;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:10px;
+  font-size:14px;
+}
+button{
+  width:100%;
+  display:block;
+  padding:12px;
+  margin-top:8px;
+  border:0;
+  border-radius:12px;
+  background:var(--accent);
+  color:#00111f;
+  font-weight:bold;
+  font-size:15px;
+  text-align:center;
+}
+button.secondary{background:#cbd5e1}
+button.green{background:var(--green);color:#fff}
+input[type=file]{display:inline-block}
+input[type=text],select,input[type=number]{
+  background:var(--dark);
+  color:#fff;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:9px;
+  font-size:14px;
+}
+input[type=text]{width:150px}
+input[type=number]{width:90px}
+select{max-width:100%}
+pre{
+  white-space:pre-wrap;
+  word-break:break-word;
+  background:var(--dark);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:10px;
+  max-height:400px;
+  overflow:auto;
+  font-size:13px;
+  line-height:1.45;
+}
+.grid{display:grid;grid-template-columns:1fr;gap:8px}
+.badge{
+  padding:10px;
+  border-radius:12px;
+  font-weight:bold;
+  text-align:center;
+  margin-top:10px;
+}
+.greenBadge{background:#052e16;color:#86efac;border:1px solid #166534}
+.yellowBadge{background:#422006;color:#fde047;border:1px solid #a16207}
+.redBadge{background:#450a0a;color:#fca5a5;border:1px solid #b91c1c}
+.small{font-size:12px;color:var(--muted)}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi div{
+  background:var(--dark);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:10px;
+  text-align:center;
+}
+.kpi strong{display:block;font-size:18px;color:#fff}
+.fileRow{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.fileName{font-size:14px;color:#e5e7eb}
+.optRow{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.optRow label{font-size:14px;color:var(--muted)}
+.tblWrap{overflow-x:auto;margin-top:8px;border:1px solid var(--border);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:360px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+th{background:var(--dark);color:var(--muted);font-size:12px}
+td.n{font-variant-numeric:tabular-nums}
+td.dz{font-family:Consolas,monospace;color:#fff;white-space:normal;word-break:break-word}
+tr.estourado td{background:#450a0a;color:#fca5a5}
+tr.quase td{background:#422006;color:#fde047}
+.legend span{display:inline-block;padding:4px 8px;border-radius:8px;margin:2px 4px 2px 0;font-size:12px}
+.legR{background:#450a0a;color:#fca5a5}
+.legY{background:#422006;color:#fde047}
+@media(min-width:700px){
+  .grid{grid-template-columns:1fr 1fr}
+  .kpi{grid-template-columns:repeat(4,1fr)}
+}
+</style>
+</head>
+<body>
+
+<h2>Analisador de Grupos Mega-Sena — Ocorrências, Atraso e Maior Atraso</h2>
+<p>
+Carregue o histórico da Mega-Sena, escolha o tamanho dos grupos de dezenas (de 1 a 6, entre as 60) e clique em
+<b>Analisar</b>. Para cada grupo o robô mostra quantas vezes todas as dezenas dele saíram juntas
+(<b>ocorrências</b>), há quantos concursos ele não sai (<b>atraso</b>) e o <b>maior atraso</b> da história.
+</p>
+
+<div class="card">
+  <div class="fileRow">
+    <input type="file" id="fileInput">
+    <span id="fileStatus" class="fileName">Nenhum arquivo selecionado</span>
+  </div>
+
+  <textarea id="txt" placeholder="Cole o histórico aqui...
+2800 - 04 12 23 31 45 58"></textarea>
+</div>
+
+<div class="card">
+  <div class="optRow">
+    <label for="tamanhos">Quantidade de dezenas do grupo:</label>
+    <input type="text" id="tamanhos" value="" placeholder="1-6">
+  </div>
+  <p class="small">Digite quantas dezenas quer em cada grupo, de 1 a 6. Exemplo: 3 mostra os grupos de 3 dezenas.</p>
+
+  <div class="optRow">
+    <label for="universo">Analisar grupos formados por:</label>
+    <select id="universo">
+      <option value="todas">Todas as 60 dezenas</option>
+      <option value="sairam">Só as que saíram nos últimos concursos</option>
+      <option value="nao">Só as que não saíram nos últimos concursos</option>
+      <option value="ambos">As duas (duas tabelas)</option>
+    </select>
+  </div>
+
+  <div class="optRow">
+    <label for="recentes">Últimos</label>
+    <input type="number" id="recentes" min="1" max="500" value="10">
+    <label>concursos (vale para as opções acima que usam “últimos concursos”)</label>
+  </div>
+
+  <div class="optRow">
+    <label for="ordem">Ordenar por:</label>
+    <select id="ordem">
+      <option value="atraso">Atraso</option>
+      <option value="estouro">Estourados (atraso ÷ maior atraso)</option>
+      <option value="maior">Maior atraso</option>
+      <option value="occ_mais">Ocorrências (mais)</option>
+      <option value="occ_menos">Ocorrências (menos)</option>
+    </select>
+  </div>
+
+  <div class="optRow">
+    <label for="linhas">Mostrar as primeiras</label>
+    <input type="number" id="linhas" min="1" max="2000" value="50">
+    <label>linhas de cada tamanho</label>
+  </div>
+
+  <div class="grid">
+    <button class="green" onclick="analisar()">Analisar</button>
+    <button class="secondary" onclick="copiarResultado()">Copiar Resultado</button>
+    <button class="secondary" onclick="baixarResultado()">Exportar TXT</button>
+  </div>
+  <div id="status" class="badge yellowBadge">Aguardando histórico...</div>
+</div>
+
+<div class="card">
+  <h3>Resumo</h3>
+  <div class="kpi">
+    <div><span class="small">Concursos</span><strong id="kConc">0</strong></div>
+    <div><span class="small">Último concurso</span><strong id="kUlt">-</strong></div>
+    <div><span class="small">Tamanhos</span><strong id="kTam">-</strong></div>
+    <div><span class="small">Grupos possíveis</span><strong id="kGrupos">0</strong></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Resultado</h3>
+  <div class="legend small">
+    <span class="legR">Vermelho: atraso atual igual ao maior da história (estourado)</span>
+    <span class="legY">Amarelo: atraso atual a partir de 90% do maior</span>
+  </div>
+  <div id="saida"><p class="small">Aguardando análise...</p></div>
+</div>
+
+<script>
+const MIN_CONCURSOS = 20;
+const MAX_TAMANHO = 6;      // a Mega-Sena sorteia 6 dezenas
+const QTD_SORTEIO = 6;
+const MAX_NUM = 60;
+let ultimoTexto = "";
+
+document.addEventListener("DOMContentLoaded", function(){
+  const input = document.getElementById("fileInput");
+  if(input){
+    input.addEventListener("change", function(e){
+      const file = e.target.files[0];
+      if(!file){
+        setStatus("Nenhum arquivo selecionado.", "yellow");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(event){
+        document.getElementById("txt").value = event.target.result || "";
+        const fileStatus = document.getElementById("fileStatus");
+        if(fileStatus) fileStatus.textContent = file.name + " carregado";
+        setStatus("Arquivo carregado. Histórico colocado no campo de texto.", "green");
+      };
+      reader.onerror = function(){
+        setStatus("Erro ao ler arquivo.", "red");
+      };
+      reader.readAsText(file, "UTF-8");
+    });
+  }
+});
+
+function setStatus(msg,tipo="yellow"){
+  const s=document.getElementById("status");
+  s.textContent=msg;
+  s.className="badge " + (tipo==="green"?"greenBadge":tipo==="red"?"redBadge":"yellowBadge");
+}
+
+function pad(n){ return String(n).padStart(2,"0"); }
+function fmt(nums){ return [...nums].sort((a,b)=>a-b).map(pad).join(" "); }
+function milhar(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,"."); }
+
+// Formato: "2800 - 04 12 23 31 45 58" (também aceita vírgulas)
+function parseLinha(linha){
+  linha = (linha||"").trim();
+  if(!linha) return null;
+  let conc = null;
+  if(linha.includes("-")){
+    let partes = linha.split("-");
+    let m = partes[0].match(/\d+/);
+    if(m) conc = parseInt(m[0],10);
+    linha = partes.slice(1).join("-");
+  }
+  let achados = linha.match(/\d+/g) || [];
+  let nums = [];
+  for(let x of achados){
+    let n = parseInt(x,10);
+    if(n>=1 && n<=MAX_NUM && !nums.includes(n)) nums.push(n);
+  }
+  nums.sort((a,b)=>a-b);
+  return nums.length===QTD_SORTEIO ? {conc:conc, nums:nums} : null;
+}
+
+function lerHistorico(){
+  let texto = document.getElementById("txt").value || "";
+  let linhas = texto.split(/\r?\n/);
+  let regs = [];
+  for(let l of linhas){
+    let p = parseLinha(l);
+    if(p) regs.push(p);
+  }
+  if(regs.length < MIN_CONCURSOS){
+    throw new Error("Histórico insuficiente. Use pelo menos " + MIN_CONCURSOS + " concursos válidos (6 dezenas cada, de 1 a 60).");
+  }
+  // Garante ordem crescente: o último concurso fica no fim da lista.
+  let primeiro = regs[0].conc, ultimo = regs[regs.length-1].conc;
+  if(primeiro!==null && ultimo!==null && primeiro > ultimo) regs.reverse();
+  return regs;
+}
+
+function lerTamanhos(){
+  let txt = (document.getElementById("tamanhos").value || "").trim();
+  let set = new Set();
+  let fichas = txt.split(/[\s,;]+/).filter(Boolean);
+  for(let f of fichas){
+    let m = f.match(/^(\d+)-(\d+)$/);
+    if(m){
+      let a = parseInt(m[1],10), b = parseInt(m[2],10);
+      if(a>b){ let t=a; a=b; b=t; }
+      for(let k=a;k<=b;k++) if(k>=1 && k<=MAX_TAMANHO) set.add(k);
+    }else if(/^\d+$/.test(f)){
+      let k = parseInt(f,10);
+      if(k>=1 && k<=MAX_TAMANHO) set.add(k);
+    }
+  }
+  let lista = Array.from(set).sort((a,b)=>a-b);
+  if(!lista.length) throw new Error("Informe a quantidade de dezenas do grupo (de 1 a " + MAX_TAMANHO + ").");
+  return lista;
+}
+
+// ---------- combinatória ----------
+const BIN = (function(){
+  const C = Array.from({length:MAX_NUM+2},()=>new Array(MAX_TAMANHO+2).fill(0));
+  for(let i=0;i<=MAX_NUM+1;i++){
+    C[i][0] = 1;
+    for(let j=1;j<=MAX_TAMANHO+1 && j<=i;j++) C[i][j] = C[i-1][j-1] + (j<=i-1 ? C[i-1][j] : 0);
+  }
+  return C;
+})();
+
+// posição única (ordem colex) -> posições (0-based) das dezenas do grupo
+function desposicionar(r, k){
+  const out = [];
+  for(let i=k;i>=1;i--){
+    let c = i-1;
+    while(BIN[c+1][i] <= r) c++;
+    out.push(c);
+    r -= BIN[c][i];
+  }
+  return out.reverse();
+}
+
+// ---------- análise de um tamanho k ----------
+// Só guarda os grupos que já saíram pelo menos uma vez (são poucos perto do total possível).
+function analisarTamanho(regs, k, ordem, nLinhas, U, nome){
+  const n = regs.length;
+  const m = U.length;
+  if(k > m) return {k, nome, U, total:0, saiu:0, linhas:[], vazio:true, ordem};
+  const posDe = new Array(MAX_NUM+1).fill(-1);
+  U.forEach((d,i)=>{ posDe[d] = i; });
+  const total = BIN[m][k];
+
+  const mapa = new Map();
+  const cnt = [], ult = [], gap = [], chaves = [];
+
+  for(let t=0;t<n;t++){
+    const a = [];
+    for(const d of regs[t].nums) if(posDe[d] >= 0) a.push(posDe[d]);
+    const L = a.length;
+    if(L < k) continue;
+    (function rec(ini, q, pos){
+      if(q === k){
+        let id = mapa.get(pos);
+        if(id === undefined){
+          id = cnt.length; mapa.set(pos, id);
+          cnt.push(0); ult.push(-1); gap.push(0); chaves.push(pos);
+        }
+        cnt[id]++;
+        const g = t - ult[id] - 1;
+        if(g > gap[id]) gap[id] = g;
+        ult[id] = t;
+        return;
+      }
+      for(let i=ini; i<=L-(k-q); i++){
+        rec(i+1, q+1, pos + BIN[a[i]][q+1]);
+      }
+    })(0,0,0);
+  }
+
+  const saiu = cnt.length;
+  const itens = new Array(saiu);
+  for(let id=0; id<saiu; id++){
+    const at = n-1-ult[id];
+    const mx = at > gap[id] ? at : gap[id];
+    let chave;
+    if(ordem === "atraso") chave = at;
+    else if(ordem === "maior") chave = mx;
+    else if(ordem === "occ_mais") chave = cnt[id];
+    else if(ordem === "occ_menos") chave = -cnt[id];
+    else chave = mx > 0 ? at/mx : 0;
+    itens[id] = {id:id, chave:chave, at:at, mx:mx, oc:cnt[id], pos:chaves[id]};
+  }
+  itens.sort((x,y)=>{
+    if(y.chave !== x.chave) return y.chave - x.chave;
+    if(y.at !== x.at) return y.at - x.at;
+    if(y.oc !== x.oc) return y.oc - x.oc;
+    return x.pos - y.pos;
+  });
+
+  const linhas = itens.slice(0, nLinhas).map(it=>({
+    dz: desposicionar(it.pos,k).map(p=>U[p]),
+    occ: it.oc, atraso: it.at, maior: it.mx,
+    estourado: (it.at > 0 && it.at >= it.mx),
+    quase: (it.at > 0 && it.at < it.mx && it.at >= 0.9*it.mx)
+  }));
+
+  return {k, nome, U, total, saiu, linhas, vazio:false, ordem};
+}
+
+function htmlTabela(res){
+  let h = '<h3>Grupos de ' + res.k + ' dezena' + (res.k>1?'s':'') + ' — ' + res.nome + '</h3>';
+  h += '<p class="small">Dezenas do universo (' + res.U.length + '): ' + fmt(res.U) + '</p>';
+  if(res.vazio){
+    return h + '<p class="small">Não há grupos de ' + res.k + ' dezenas dentro de ' + res.U.length + ' dezenas.</p>';
+  }
+  const nunca = res.total - res.saiu;
+  h += '<p class="small">' + milhar(res.total) + ' grupos possíveis: ' + milhar(res.saiu) + ' já saíram e ' + milhar(nunca) + ' nunca saíram. A tabela lista só os que já saíram pelo menos uma vez.</p>';
+  h += '<div class="tblWrap"><table><thead><tr><th>#</th><th>Dezenas</th><th>Ocorrências</th><th>Atraso</th><th>Maior atraso</th></tr></thead><tbody>';
+  res.linhas.forEach((l,i)=>{
+    const cls = l.estourado ? "estourado" : (l.quase ? "quase" : "");
+    h += '<tr class="' + cls + '"><td class="n">' + (i+1) + '</td><td class="dz">' + fmt(l.dz) +
+         '</td><td class="n">' + l.occ + '</td><td class="n">' + l.atraso + '</td><td class="n">' + l.maior + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+
+function textoTabela(res){
+  let t = "GRUPOS DE " + res.k + " DEZENA" + (res.k>1?"S":"") + " — " + res.nome + "\n";
+  t += "Universo (" + res.U.length + "): " + fmt(res.U) + "\n";
+  if(res.vazio) return t + "Sem grupos possíveis nesse tamanho.\n";
+  t += res.total + " grupos possíveis: " + res.saiu + " já saíram, " + (res.total-res.saiu) + " nunca saíram\n";
+  t += "#\tDezenas\tOcorrências\tAtraso\tMaior atraso\n";
+  res.linhas.forEach((l,i)=>{
+    t += (i+1) + "\t" + fmt(l.dz) + "\t" + l.occ + "\t" + l.atraso + "\t" + l.maior + (l.estourado ? "\testourado" : "") + "\n";
+  });
+  return t;
+}
+
+function analisar(){
+  try{
+    let regs = lerHistorico();
+    let tamanhos = lerTamanhos();
+    let ordem = document.getElementById("ordem").value;
+    let modo = document.getElementById("universo").value;
+    let nRec = parseInt(document.getElementById("recentes").value,10);
+    if(isNaN(nRec) || nRec<1) nRec = 10;
+    if(nRec > regs.length) nRec = regs.length;
+    let nLinhas = parseInt(document.getElementById("linhas").value,10);
+    if(isNaN(nLinhas) || nLinhas<1) nLinhas = 50;
+    if(nLinhas>2000) nLinhas = 2000;
+
+    const TODAS = Array.from({length:MAX_NUM},(_,i)=>i+1);
+    const vistas = new Set();
+    for(const r of regs.slice(regs.length-nRec)) for(const d of r.nums) vistas.add(d);
+    const SAIRAM = TODAS.filter(d=>vistas.has(d));
+    const NAO = TODAS.filter(d=>!vistas.has(d));
+    const nomeS = "só as que saíram nos últimos " + nRec + " concursos";
+    const nomeN = "só as que não saíram nos últimos " + nRec + " concursos";
+    let universos = [];
+    if(modo === "sairam") universos = [{nome:nomeS, U:SAIRAM}];
+    else if(modo === "nao") universos = [{nome:nomeN, U:NAO}];
+    else if(modo === "ambos") universos = [{nome:nomeS, U:SAIRAM},{nome:nomeN, U:NAO}];
+    else universos = [{nome:"todas as 60 dezenas", U:TODAS}];
+    let tarefas = [];
+    for(const u of universos) for(const k of tamanhos) tarefas.push({k:k, nome:u.nome, U:u.U});
+
+    const ultimoConc = regs[regs.length-1].conc;
+    document.getElementById("kConc").textContent = regs.length;
+    document.getElementById("kUlt").textContent = (ultimoConc!==null ? ultimoConc : regs.length);
+    document.getElementById("kTam").textContent = tamanhos.join(", ");
+    document.getElementById("kGrupos").textContent = "0";
+    document.getElementById("saida").innerHTML = "";
+    ultimoTexto = "";
+
+    let totalGrupos = 0;
+    let i = 0;
+    setStatus("Analisando...", "yellow");
+
+    function proximo(){
+      if(i >= tarefas.length){
+        setStatus("Análise concluída.", "green");
+        return;
+      }
+      const tarefa = tarefas[i];
+      setStatus("Analisando grupos de " + tarefa.k + " (" + (i+1) + "/" + tarefas.length + ")...", "yellow");
+      setTimeout(function(){
+        try{
+          const res = analisarTamanho(regs, tarefa.k, ordem, nLinhas, tarefa.U, tarefa.nome);
+          totalGrupos += res.total;
+          document.getElementById("kGrupos").textContent = milhar(totalGrupos);
+          const div = document.createElement("div");
+          div.innerHTML = htmlTabela(res);
+          document.getElementById("saida").appendChild(div);
+          ultimoTexto += textoTabela(res) + "\n";
+          i++;
+          proximo();
+        }catch(e){
+          setStatus("Erro: " + e.message, "red");
+        }
+      }, 60);
+    }
+    proximo();
+  }catch(e){
+    setStatus("Erro: " + e.message, "red");
+  }
+}
+
+function copiarResultado(){
+  let texto = String(ultimoTexto||"").trim();
+  if(!texto){
+    alert("Faça a análise primeiro.");
+    return;
+  }
+  function fallback(t){
+    let temp = document.createElement("textarea");
+    temp.value = t;
+    temp.style.position = "fixed";
+    temp.style.left = "-9999px";
+    temp.style.top = "0";
+    document.body.appendChild(temp);
+    temp.focus();
+    temp.select();
+    let ok = false;
+    try{ ok = document.execCommand("copy"); }catch(e){ ok = false; }
+    document.body.removeChild(temp);
+    if(ok){
+      setStatus("Resultado copiado.", "green");
+    }else{
+      alert("Não consegui copiar automaticamente.");
+    }
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(()=>{
+      setStatus("Resultado copiado.", "green");
+    }).catch(()=>fallback(texto));
+  }else{
+    fallback(texto);
+  }
+}
+
+function baixarResultado(){
+  if(!ultimoTexto){
+    alert("Faça a análise primeiro.");
+    return;
+  }
+  let blob = new Blob([ultimoTexto],{type:"text/plain;charset=utf-8"});
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "analise_grupos_megasena.txt";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+</script>
+<script>
+  // Registra o service worker (permite instalar o app e abrir como aplicativo)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
